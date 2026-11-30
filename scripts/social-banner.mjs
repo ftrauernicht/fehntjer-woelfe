@@ -32,10 +32,17 @@
  * Die Dateien werden beim Lauf von Google Fonts geholt und in
  * `node_modules/.cache/banner-fonts` zwischengespeichert, damit nichts
  * Unnoetiges im Repository landet.
+ *
+ * Zu jeder Schrift steht die erwartete SHA-256-Summe. Was nicht passt, wird
+ * nicht benutzt: ein Banner aus unbekannten Bytes waere schlimmer als keins.
+ * Weicht eine Summe ab, bricht der Lauf mit beiden Werten ab - dann hat
+ * Google die Datei unter derselben Adresse neu gebaut und die Summe hier
+ * gehoert nachgezogen, nachdem die neue Datei angesehen wurde.
  */
 
 import { Resvg } from "@resvg/resvg-js";
-import { mkdir, writeFile, access } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -95,26 +102,77 @@ const L = {
  * loesen beide Familien korrekt auf. Nachgemessen, nicht vermutet.
  */
 const FONTS = [
-  ["SourceSans3-Regular.ttf", "https://fonts.gstatic.com/s/sourcesans3/v20/nwpBtKy2OAdR1K-IwhWudF-R9QMylBJAV3Bo8Ky462EK9C4.ttf"],
-  ["SourceSans3-Semibold.ttf", "https://fonts.gstatic.com/s/sourcesans3/v20/nwpBtKy2OAdR1K-IwhWudF-R9QMylBJAV3Bo8Kxm7GEK9C4.ttf"],
-  ["SourceSerif4-Regular.ttf", "https://fonts.gstatic.com/s/sourceserif4/v15/vEFy2_tTDB4M7-auWDN0ahZJW3IX2ih5nk3AucvUHf6OAVIJmeUDygwjihdqnhtdCw.ttf"],
-  ["SourceSerif4-Bold.ttf", "https://fonts.gstatic.com/s/sourceserif4/v15/vEFy2_tTDB4M7-auWDN0ahZJW3IX2ih5nk3AucvUHf6OAVIJmeUDygwjivBtnhtdCw.ttf"],
+  {
+    name: "SourceSans3-Regular.ttf",
+    url: "https://fonts.gstatic.com/s/sourcesans3/v20/nwpBtKy2OAdR1K-IwhWudF-R9QMylBJAV3Bo8Ky462EK9C4.ttf",
+    sha256: "e9b8d60552f5d7f73db07edd970b6b5fe314675419679bc6b217a4a07162eb7d",
+  },
+  {
+    name: "SourceSans3-Semibold.ttf",
+    url: "https://fonts.gstatic.com/s/sourcesans3/v20/nwpBtKy2OAdR1K-IwhWudF-R9QMylBJAV3Bo8Kxm7GEK9C4.ttf",
+    sha256: "7995724f073959fb0c9379db544566e91b8d9fb4df52275ac8d0b19730a8096f",
+  },
+  {
+    name: "SourceSerif4-Regular.ttf",
+    url: "https://fonts.gstatic.com/s/sourceserif4/v15/vEFy2_tTDB4M7-auWDN0ahZJW3IX2ih5nk3AucvUHf6OAVIJmeUDygwjihdqnhtdCw.ttf",
+    sha256: "f157efa574855765c1eeb036dbd07724e27823fe82797dc1d0239dc2b24ddace",
+  },
+  {
+    name: "SourceSerif4-Bold.ttf",
+    url: "https://fonts.gstatic.com/s/sourceserif4/v15/vEFy2_tTDB4M7-auWDN0ahZJW3IX2ih5nk3AucvUHf6OAVIJmeUDygwjivBtnhtdCw.ttf",
+    sha256: "2c0a2d73b0a1cef20ace0239e60ca5529f5e272cf522b67272ce02f7557a501d",
+  },
 ];
+
+const summe = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * Liegt die Schrift schon richtig im Zwischenspeicher?
+ *
+ * Geprueft wird der Inhalt, nicht die Existenz. Ein `access()` davor waere
+ * genau der Wettlauf, den CodeQL zu Recht meldet: zwischen der Frage, ob die
+ * Datei da ist, und dem Zugriff darauf kann sie sich geaendert haben.
+ */
+async function liegtBereit(datei, erwartet) {
+  try {
+    return summe(await readFile(datei)) === erwartet;
+  } catch {
+    return false;
+  }
+}
 
 async function ensureFonts() {
   await mkdir(CACHE, { recursive: true });
-  for (const [name, url] of FONTS) {
+  for (const { name, url, sha256 } of FONTS) {
     const target = path.join(CACHE, name);
-    try {
-      await access(target);
-    } catch {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Schrift ${name} nicht ladbar: HTTP ${res.status}`);
-      await writeFile(target, Buffer.from(await res.arrayBuffer()));
-      console.log(`geladen  ${name}`);
+    if (await liegtBereit(target, sha256)) continue;
+
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Schrift ${name} nicht ladbar: HTTP ${res.status}`);
+    const bytes = Buffer.from(await res.arrayBuffer());
+
+    const ist = summe(bytes);
+    if (ist !== sha256) {
+      throw new Error(
+        `Schrift ${name}: Pruefsumme weicht ab.
+` +
+          `  erwartet ${sha256}
+` +
+          `  erhalten ${ist}
+` +
+          `  Adresse  ${url}`,
+      );
     }
+
+    // Erst vollstaendig daneben schreiben, dann umbenennen. Ein abgebrochener
+    // Lauf laesst so keine halbe Schrift im Zwischenspeicher zurueck, und das
+    // Umbenennen ist der einzige Schritt, der die Zieldatei anfasst.
+    const teil = `${target}.${process.pid}.teil`;
+    await writeFile(teil, bytes);
+    await rename(teil, target);
+    console.log(`geladen  ${name}`);
   }
-  return FONTS.map(([name]) => path.join(CACHE, name));
+  return FONTS.map(({ name }) => path.join(CACHE, name));
 }
 
 /** XML-Sonderzeichen entschaerfen, damit Umlaute und & nicht das SVG brechen. */
