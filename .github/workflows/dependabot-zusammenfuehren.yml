@@ -4,10 +4,15 @@ name: Dependabot zusammenführen
 # wöchentlich damit befassen muss.
 #
 # Warum `workflow_run` und nicht `pull_request`: so steht das Ergebnis der CI
-# schon fest, wenn dieser Lauf startet. Die Alternative – GitHubs
-# „Auto-Merge" – würde ohne geschützten Zweig sofort zusammenführen, also
-# bevor Lint, Typen, Tests, Build und `npm audit` durch sind. Und ein
-# geschützter Zweig würde auch die eigenen direkten Pushes blockieren.
+# schon fest, wenn dieser Lauf startet.
+#
+# Hier stand früher, GitHubs „Auto-Merge" sei keine Alternative, weil er ohne
+# geschützten Zweig sofort zusammenführt – vor Lint, Typen, Tests, Build und
+# `npm audit`. Das stimmt nicht mehr: `main` ist inzwischen geschützt und
+# verlangt die Pflichtprüfungen sowie einen Zweig, der die Spitze von `main`
+# enthält. Damit ist Auto-Merge keine Gefahr, sondern der Ausweg – er wartet
+# auf die Prüfungen. Der Schutz blockiert allerdings tatsächlich direkte
+# Pushes auf `main`; das ist der Preis und war so gewollt.
 #
 # Was zusammengeführt wird:
 #
@@ -78,4 +83,27 @@ jobs:
           # Zusammenführen selbst. Ein fehlgeschlagener Löschversuch würde
           # diesen Lauf rot machen und eine Mail über ein Nichtproblem
           # schicken.
-          gh pr merge "$nummer" --repo "$REPO" --squash
+          if gh pr merge "$nummer" --repo "$REPO" --squash; then
+            echo "#$nummer zusammengeführt."
+            exit 0
+          fi
+
+          # Eine Abweisung bei grüner CI heißt fast immer: der Zweig enthält
+          # die Spitze von `main` nicht mehr, und der Zweigschutz verlangt das.
+          #
+          # Dann übernimmt GitHub den Abschluss, nicht dieser Workflow.
+          # Auto-Merge führt zusammen, sobald die erneuerten Prüfungen durch
+          # sind, und hängt nicht daran, dass `workflow_run` ein zweites Mal
+          # feuert – was es nicht immer tut.
+          gh pr merge "$nummer" --repo "$REPO" --squash --auto || true
+
+          if gh api -X PUT "repos/$REPO/pulls/$nummer/update-branch" --silent; then
+            echo "#$nummer ist jetzt aktuell. Auto-Merge landet ihn, sobald die Prüfungen durch sind."
+            exit 0
+          fi
+
+          # Veraltet und im Konflikt. Nur Dependabot kann ein Lockfile neu
+          # bauen – also bitten wir darum, und der neu erzeugte Pull Request
+          # kommt denselben Weg zurück.
+          gh pr comment "$nummer" --repo "$REPO" --body "@dependabot recreate"
+          echo "#$nummer steht im Konflikt mit dem Zielzweig. Dependabot soll ihn neu erzeugen."
