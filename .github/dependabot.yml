@@ -15,6 +15,17 @@ updates:
     groups:
       patch-und-minor:
         update-types: ["minor", "patch"]
+    # TypeScript 7 bleibt zurueckgestellt. typescript-eslint - hier ueber
+    # eslint-config-next im Baum - nimmt als regulaeres Peer nur
+    # "typescript >=4.8.4 <6.1.0"; TS 7.0 unterstuetzt es nur unter dem
+    # Aliasnamen @typescript/native, und zwar erst ab 7.1.0-beta. Der Lint
+    # bricht deshalb mit "typescript-eslint does not support TS 7.0" ab.
+    # Ohne diese Regel legt Dependabot den PR jede Woche neu auf, wo er
+    # dann rot liegen bleibt (so lag #10 vier Wochen).
+    # Aufheben, sobald typescript-eslint TS 7 als regulaeres Peer fuehrt.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "deps"
 
