@@ -1,0 +1,57 @@
+Geltungsbereich / Scope
+=======================
+
+Die MIT-Lizenz unten gilt fuer den **Quellcode** dieses Repositorys: die
+Next.js-Komponenten und Layouts unter `src/`, CSS, Konfiguration, die Skripte
+unter `scripts/`, die Tests und die CI-Dateien.
+
+Sie gilt ausdruecklich **nicht** fuer:
+
+  - die Texte unter `src/content/` und in `src/app/`
+  - die Bilder unter `public/bilder/` und `assets/`
+  - das Wappen des SV Grossefehn e.V. (`public/logo/svg-vereinswappen.webp`)
+  - das Wappen und den Namen der Fehntjer Woelfe
+    (`public/logo/woelfe-wappen.webp`)
+
+Wappen und Name gehoeren dem **SV Grossefehn e.V.** beziehungsweise der
+Mannschaft, nicht dem Betreiber dieses Repositorys. Diese Seite wird privat
+betrieben und ist kein offizielles Angebot des Vereins. Wer die Seite als
+Vorlage nehmen moechte: gern - mit eigenen Texten, eigenen Bildern und dem
+Wappen des eigenen Vereins.
+
+The MIT licence below covers the **source code** of this repository: the
+Next.js components and layouts under `src/`, CSS, configuration, the scripts
+under `scripts/`, the tests and the CI files. It explicitly does not cover the
+texts under `src/content/` and `src/app/`, the photographs under
+`public/bilder/` and `assets/`, or the crests and name of SV Grossefehn e.V.
+and of the Fehntjer Woelfe. Those belong to the club and to the team, not to
+the operator of this repository, which is a private site and not an official
+one. Feel free to use the code as a starting point - with your own words, your
+own pictures and your own club's crest.
+
+Die vom Banner-Skript geladenen Schriften (Source Sans 3, Source Serif 4)
+stehen unter der SIL Open Font License 1.1 ihrer jeweiligen Urheber.
+
+
+MIT License
+===========
+
+Copyright (c) 2026 Frank Trauernicht
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
