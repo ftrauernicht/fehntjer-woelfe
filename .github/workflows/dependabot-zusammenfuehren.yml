@@ -18,9 +18,21 @@ name: Dependabot zusammenführen
 #
 # - der gesammelte patch-und-minor-Pull-Request aus `dependabot.yml`
 # - Versionssprünge der GitHub-Actions
+# - einzelne npm-Sprünge, solange die Hauptversion gleich bleibt
 #
-# Major-Sprünge bei npm-Paketen bleiben offen. Die ändern Verhalten, nicht
-# nur Zahlen – die sieht sich jemand an. Sie kommen einzeln und selten.
+# Der dritte Punkt ist am 12.12.2026 dazugekommen, und zwar wegen einer
+# Lücke: Dependabots SICHERHEITS-Updates kommen nie in einer Gruppe an, denn
+# eine `groups`-Angabe ohne `applies-to` gilt nur für Versions-Updates. Sie
+# landen deshalb auf einem eigenen Zweig wie
+# `dependabot/npm_and_yarn/cross-spawn-7.1.2` – und fielen durch beide Muster
+# oben. Ergebnis: die harmlosen Sammel-PRs gingen von selbst durch, und
+# ausgerechnet der Pull Request, der eine hohe Schwachstelle schloss, wartete
+# auf einen Menschen. Beim cross-spawn-Fund waren das fünf Tage.
+#
+# Major-Sprünge bleiben offen. Die ändern Verhalten, nicht nur Zahlen – die
+# sieht sich jemand an. Dasselbe gilt für eine Vorabfassung und für einen
+# Sprung unter 1.0, bei dem die zweite Stelle wechselt: semver erlaubt
+# 0.3.1 -> 0.4.0 als Bruch, obwohl die erste Stelle gleich bleibt.
 #
 # Zusammengeführt wird nur bei grüner CI. Ein Update, das Lint, Typen, Tests,
 # Build oder `npm audit` bricht, bleibt also ebenfalls liegen.
@@ -58,9 +70,15 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}
         run: |
+          # Die ersten beiden Muster sind Sammel-PRs beziehungsweise Actions:
+          # sie tragen keine zwei Versionen im Titel, über sie entscheidet
+          # allein der Zweigname. Jeder andere Dependabot-Zweig ist ein
+          # einzelner Sprung – dort entscheidet weiter unten der Titel.
+          EINZELN=nein
           case "$ZWEIG" in
             dependabot/npm_and_yarn/patch-und-minor-*) ;;
             dependabot/github_actions/*) ;;
+            dependabot/*) EINZELN=ja ;;
             *)
               echo "Zweig '$ZWEIG' ist kein Fall für die Automatik."
               exit 0
@@ -76,6 +94,53 @@ jobs:
           if [ -z "$nummer" ]; then
             echo "Zu $SHA ist kein offener Pull Request mehr vorhanden."
             exit 0
+          fi
+
+          # Einzelner Sprung: Dependabot schreibt den Titel immer als
+          # "bump <paket> from <alt> to <neu>". Daraus lässt sich die Art des
+          # Sprungs ablesen, ohne eine weitere Action einzubinden.
+          if [ "$EINZELN" = ja ]; then
+            titel=$(gh pr view "$nummer" --repo "$REPO" --json title --jq .title)
+            alt=$(printf '%s' "$titel" | sed -nE 's/^.*[Bb]ump .+ from ([^ ]+) to ([^ ]+)$/\1/p')
+            neu=$(printf '%s' "$titel" | sed -nE 's/^.*[Bb]ump .+ from ([^ ]+) to ([^ ]+)$/\2/p')
+            if [ -z "$alt" ] || [ -z "$neu" ]; then
+              echo "Kein Versionspaar in '$titel'. #$nummer bleibt für einen Menschen liegen."
+              exit 0
+            fi
+            alt=${alt#v}
+            neu=${neu#v}
+
+            case "$neu" in
+              *-*)
+                echo "#$nummer geht auf die Vorabfassung $neu. Bleibt liegen."
+                exit 0
+                ;;
+            esac
+
+            erste_alt=${alt%%.*}
+            erste_neu=${neu%%.*}
+            case "$erste_alt$erste_neu" in
+              *[!0-9]*)
+                echo "Versionen in '$titel' sind nicht numerisch. #$nummer bleibt liegen."
+                exit 0
+                ;;
+            esac
+            if [ "$erste_alt" != "$erste_neu" ]; then
+              echo "#$nummer hebt die Hauptversion ($alt -> $neu). Bleibt liegen."
+              exit 0
+            fi
+
+            if [ "$erste_alt" = "0" ]; then
+              zweite_alt=${alt#*.}
+              zweite_alt=${zweite_alt%%.*}
+              zweite_neu=${neu#*.}
+              zweite_neu=${zweite_neu%%.*}
+              if [ "$zweite_alt" != "$zweite_neu" ]; then
+                echo "#$nummer ändert die zweite Stelle unter 1.0 ($alt -> $neu). Bleibt liegen."
+                exit 0
+              fi
+            fi
+            echo "#$nummer bleibt innerhalb der Hauptversion $erste_alt ($alt -> $neu)."
           fi
 
           echo "Führe #$nummer zusammen ($ZWEIG)."
