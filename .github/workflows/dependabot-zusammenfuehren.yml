@@ -17,8 +17,8 @@ name: Dependabot zusammenführen
 # Was zusammengeführt wird:
 #
 # - der gesammelte patch-und-minor-Pull-Request aus `dependabot.yml`
-# - Versionssprünge der GitHub-Actions
-# - einzelne npm-Sprünge, solange die Hauptversion gleich bleibt
+# - jeder einzelne Sprung, solange die Hauptversion gleich bleibt, npm wie
+#   GitHub-Actions
 #
 # Der dritte Punkt ist am 12.12.2026 dazugekommen, und zwar wegen einer
 # Lücke: Dependabots SICHERHEITS-Updates kommen nie in einer Gruppe an, denn
@@ -33,6 +33,15 @@ name: Dependabot zusammenführen
 # sieht sich jemand an. Dasselbe gilt für eine Vorabfassung und für einen
 # Sprung unter 1.0, bei dem die zweite Stelle wechselt: semver erlaubt
 # 0.3.1 -> 0.4.0 als Bruch, obwohl die erste Stelle gleich bleibt.
+#
+# Dass das am 13.12.2026 auch für GitHub-Actions gilt, ist eine Änderung:
+# Hier stand `dependabot/github_actions/*` in der Schnellspur, Actions-Majors
+# gingen also unbeaufsichtigt durch – in den übrigen dreizehn Repositorys
+# warten sie auf einen Menschen. Der Anlass war `actions/checkout` 5 -> 7:
+# v7 verbietet das Auschecken von Fork-PRs unter `workflow_run` und
+# `pull_request_target`. Das bricht nichts in diesem Repository, aber das
+# festzustellen hat jemand nachgesehen, nicht die Maschine – und eine grüne
+# PR-CI hätte es nicht gezeigt, weil sie auf `pull_request` läuft.
 #
 # Zusammengeführt wird nur bei grüner CI. Ein Update, das Lint, Typen, Tests,
 # Build oder `npm audit` bricht, bleibt also ebenfalls liegen.
@@ -70,14 +79,13 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}
         run: |
-          # Die ersten beiden Muster sind Sammel-PRs beziehungsweise Actions:
-          # sie tragen keine zwei Versionen im Titel, über sie entscheidet
-          # allein der Zweigname. Jeder andere Dependabot-Zweig ist ein
-          # einzelner Sprung – dort entscheidet weiter unten der Titel.
+          # Der Sammel-PR trägt keine zwei Versionen im Titel, über ihn
+          # entscheidet allein der Zweigname. Jeder andere Dependabot-Zweig
+          # ist ein einzelner Sprung – dort entscheidet weiter unten der
+          # Titel, und zwar auch für GitHub-Actions.
           EINZELN=nein
           case "$ZWEIG" in
             dependabot/npm_and_yarn/patch-und-minor-*) ;;
-            dependabot/github_actions/*) ;;
             dependabot/*) EINZELN=ja ;;
             *)
               echo "Zweig '$ZWEIG' ist kein Fall für die Automatik."
